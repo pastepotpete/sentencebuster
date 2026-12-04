@@ -1,0 +1,117 @@
+---
+import { getCollection } from 'astro:content';
+import ZineShell from '../components/ZineShell.astro';
+import { SITE_TITLE, SITE_DESCRIPTION } from '../consts';
+
+const posts = (await getCollection('posts'))
+  .filter((p) => !p.data.draft)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const lead = posts.find((p) => p.data.featured) ?? posts[0];
+const rest = posts.filter((p) => p.id !== lead?.id);
+
+const fmt = (d: Date) =>
+  d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+---
+<ZineShell title={`${SITE_TITLE} — Fast News & Listicles`} description={SITE_DESCRIPTION} activeNav="wire">
+  <div class="sb-section-head">
+    <div>
+      <h1 class="sb-h1">THE WIRE</h1>
+      <p class="sb-sub">Quick hits, sharp listicles, zero corporate fluff.</p>
+    </div>
+    <span class="sb-stamp">{posts.length} PRINTED</span>
+  </div>
+
+  {lead && (
+    <section class="sb-lead" aria-label="Featured dispatch">
+      <a href={`/posts/${lead.id}/`}>
+        <div class="sb-lead-top">
+          <span class="sb-stamp">{(lead.data.kicker ?? lead.data.template).toUpperCase()}</span>
+          <span class="sb-card-meta">{fmt(lead.data.pubDate)}</span>
+          {lead.data.issueNumber && <span class="sb-stamp-outline">ISSUE #{lead.data.issueNumber}</span>}
+        </div>
+        <h2 class="sb-lead-title">{lead.data.title}</h2>
+        <p class="sb-lead-desc">{lead.data.description}</p>
+        <span class="sb-lead-read">READ IT NOW →</span>
+      </a>
+    </section>
+  )}
+
+  {rest.length > 0 && (
+    <ul class="sb-grid">
+      {rest.map((post) => (
+        <li class="sb-card">
+          <a href={`/posts/${post.id}/`}>
+            <div class="sb-card-top">
+              <span class="sb-stamp">{(post.data.kicker ?? post.data.template).toUpperCase()}</span>
+              <span class="sb-card-meta">{fmt(post.data.pubDate)}</span>
+            </div>
+            {post.data.heroImage && (
+              <img class="sb-card-thumb" src={post.data.heroImage} alt={post.data.heroAlt ?? post.data.title} loading="lazy" />
+            )}
+            <span class="sb-card-title">{post.data.title}</span>
+            <p class="sb-card-desc">{post.data.description}</p>
+            {post.data.tags.length > 0 && (
+              <div class="sb-card-tags">
+                {post.data.tags.slice(0, 4).map((t) => <span>#{t}</span>)}
+              </div>
+            )}
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+
+  <style>
+    .sb-lead {
+      margin-bottom: 26px;
+      background: var(--white);
+      border: 4px solid var(--ink);
+      box-shadow: 7px 7px 0 var(--ink);
+    }
+    .sb-lead a {
+      display: block;
+      padding: 24px 24px 22px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .sb-lead a:hover {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .sb-lead a:hover .sb-lead-desc,
+    .sb-lead a:hover .sb-card-meta { color: var(--paper-alt); }
+    .sb-lead a:hover .sb-stamp { background: var(--paper); color: var(--ink); }
+    .sb-lead a:hover .sb-stamp-outline { border-color: var(--paper); background: var(--ink); color: var(--paper); }
+    .sb-lead-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+    .sb-lead-title {
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: clamp(34px, 6vw, 56px);
+      line-height: 0.94;
+      margin: 14px 0 10px;
+      text-transform: uppercase;
+    }
+    .sb-lead-desc {
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--ink-mid);
+      margin: 0 0 14px;
+      max-width: 68ch;
+    }
+    .sb-lead-read {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border-bottom: 2px solid currentColor;
+      padding-bottom: 2px;
+    }
+  </style>
+</ZineShell>

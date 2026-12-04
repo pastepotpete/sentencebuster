@@ -1,0 +1,58 @@
+---
+import { getCollection } from 'astro:content';
+import ZineShell from '../../components/ZineShell.astro';
+import { SITE_TITLE } from '../../consts';
+
+export function getStaticPaths() {
+  return [
+    { params: { template: 'listicle' }, props: { label: 'LISTICLES', sub: 'Numbered. Cut to the bone. Zero padding.' } },
+    { params: { template: 'quick-hit' }, props: { label: 'QUICK HITS', sub: 'Fast news wire dispatches you can read in 90 seconds.' } },
+    { params: { template: 'dispatch' }, props: { label: 'DISPATCHES', sub: 'Slightly longer cuts from the photocopy desk.' } },
+    { params: { template: 'rant' }, props: { label: 'RANTS', sub: 'Unfiltered opinions, xeroxed hot.' } },
+  ];
+}
+
+const { template } = Astro.params;
+const { label, sub } = Astro.props;
+
+const posts = (await getCollection('posts'))
+  .filter((p) => !p.data.draft && p.data.template === template)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const fmt = (d: Date) =>
+  d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+---
+<ZineShell
+  title={`${label} — ${SITE_TITLE}`}
+  description={sub}
+  activeNav={template === 'listicle' ? 'listicle' : template === 'quick-hit' ? 'quick-hit' : 'wire'}
+>
+  <div class="sb-section-head">
+    <div>
+      <h1 class="sb-h1">{label}</h1>
+      <p class="sb-sub">{sub}</p>
+    </div>
+    <span class="sb-stamp">{posts.length} ITEMS</span>
+  </div>
+
+  {posts.length === 0 ? (
+    <div style="border:3px dashed var(--ink); padding:28px; background:var(--white);">
+      <p style="margin:0; font-weight:700;">NOTHING PRINTED IN THIS SECTION YET. CHECK THE MAIN WIRE.</p>
+    </div>
+  ) : (
+    <ul class="sb-grid">
+      {posts.map((post) => (
+        <li class="sb-card">
+          <a href={`/posts/${post.id}/`}>
+            <div class="sb-card-top">
+              <span class="sb-stamp">{(post.data.kicker ?? post.data.template).toUpperCase()}</span>
+              <span class="sb-card-meta">{fmt(post.data.pubDate)}</span>
+            </div>
+            <span class="sb-card-title">{post.data.title}</span>
+            <p class="sb-card-desc">{post.data.description}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )}
+</ZineShell>

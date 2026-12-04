@@ -1,0 +1,8 @@
+# Install torch (CPU-only) FIRST, before this file, to avoid pulling in
+# several GB of unused NVIDIA/CUDA packages:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+streamlit
+anthropic
+pysbd
+sentence-transformers
+transformers

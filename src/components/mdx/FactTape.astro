@@ -1,0 +1,46 @@
+---
+interface Props {
+  title?: string;
+  items: string[];
+}
+const { title = 'FAST FACTS', items = [] } = Astro.props;
+---
+<div class="sb-tape">
+  <div class="sb-tape-head">{title}</div>
+  <ul>
+    {items.map((item) => <li>{item}</li>)}
+  </ul>
+</div>
+
+<style>
+  .sb-tape {
+    margin: 22px 0;
+    border: 3px solid var(--ink);
+    background: var(--white);
+  }
+  .sb-tape-head {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: var(--font-display);
+    font-size: 20px;
+    letter-spacing: 0.06em;
+    padding: 4px 12px;
+    text-transform: uppercase;
+  }
+  .sb-tape ul {
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 10px 14px !important;
+  }
+  .sb-tape li {
+    border-bottom: 1px dashed var(--ink);
+    padding: 7px 0;
+    margin: 0 !important;
+    font-size: 13px;
+  }
+  .sb-tape li:last-child { border-bottom: 0; }
+  .sb-tape li::before {
+    content: '■ ';
+    font-weight: 700;
+  }
+</style>

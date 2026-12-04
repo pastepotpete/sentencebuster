@@ -1,0 +1,76 @@
+---
+import '../styles/zine.css';
+import { SITE_TITLE } from '../consts';
+
+interface ArticleMeta {
+  pubDate: Date;
+  updatedDate?: Date;
+  tags?: string[];
+  image?: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  image?: string;
+  ogType?: 'website' | 'article';
+  article?: ArticleMeta;
+}
+
+const { title, description, image, ogType = 'website', article } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImageUrl = image ? new URL(image, Astro.site).toString() : undefined;
+
+const jsonLd = article
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'NewsArticle',
+      headline: title,
+      description,
+      url: canonical.toString(),
+      datePublished: article.pubDate.toISOString(),
+      dateModified: (article.updatedDate ?? article.pubDate).toISOString(),
+      ...(ogImageUrl ? { image: [ogImageUrl] } : {}),
+      ...(article.tags?.length ? { keywords: article.tags.join(', ') } : {}),
+      publisher: {
+        '@type': 'Organization',
+        name: SITE_TITLE,
+        url: Astro.site?.toString(),
+      },
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': canonical.toString(),
+      },
+    }
+  : {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: SITE_TITLE,
+      description,
+      url: Astro.site?.toString(),
+    };
+---
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="canonical" href={canonical} />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Special+Elite&display=swap"
+  rel="stylesheet"
+/>
+<link rel="alternate" type="application/rss+xml" title={SITE_TITLE} href={new URL('rss.xml', Astro.site)} />
+<title>{title}</title>
+<meta name="description" content={description} />
+<meta property="og:site_name" content={SITE_TITLE} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:type" content={ogType} />
+<meta property="og:url" content={canonical} />
+{ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
+<meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+{ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />

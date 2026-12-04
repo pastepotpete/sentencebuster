@@ -1,7 +1,9 @@
+node_modules
+dist
+.astro
+_image-incoming/
 __pycache__/
 *.pyc
+.env
 .venv/
 venv/
-.streamlit/secrets.toml
-*.env
-.env

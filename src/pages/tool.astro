@@ -1,0 +1,527 @@
+---
+import ZineShell from '../components/ZineShell.astro';
+import { SITE_TITLE } from '../consts';
+---
+<ZineShell
+  title={`Sentence Buster Tool — ${SITE_TITLE}`}
+  description="Paste text to flag bloated sentences, unusual unicode tells, and stock AI-tell phrases right in your browser."
+  activeNav="tool"
+>
+  <div class="sb-article-wrap">
+    <div class="sb-section-head">
+      <div>
+        <h1 class="sb-h1">SENTENCE BUSTER</h1>
+        <p class="sb-sub">Client-side edition. Zero server calls, zero fees, runs right here.</p>
+      </div>
+      <span class="sb-stamp">UTILITY / OFF-HOME</span>
+    </div>
+
+    <div class="sb-tool-box">
+      <div class="sb-tool-controls">
+        <label class="sb-ctrl">
+          <span>MAX WORDS PER SENTENCE: <strong id="sb-thresh-val">28</strong></span>
+          <input id="sb-thresh" type="range" min="18" max="40" value="28" />
+        </label>
+        <span id="sb-thresh-warn" class="sb-warn" hidden>
+          Below 25 words starts flagging normal sentences.
+        </span>
+      </div>
+
+      <textarea
+        id="sb-input"
+        rows="9"
+        placeholder="Paste copy here to scan for run-on sentences, em dashes / unusual unicode, and stock AI-tell phrases..."
+      ></textarea>
+
+      <div class="sb-tool-actions">
+        <span id="sb-char-count" class="sb-card-meta">0 chars · 0 words</span>
+        <div class="sb-btn-row">
+          <button id="sb-scan-btn" type="button" class="sb-btn sb-btn-primary">SCAN TEXT</button>
+          <button id="sb-bust-btn" type="button" class="sb-btn" disabled>BUST 'EM ALL</button>
+          <button id="sb-clear-btn" type="button" class="sb-btn">CLEAR</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="sb-results" class="sb-results" hidden>
+      <div class="sb-stats">
+        <div class="sb-stat">
+          <span class="sb-stat-label">FLAGS FOUND</span>
+          <strong id="sb-flag-count">0</strong>
+        </div>
+        <div class="sb-stat">
+          <span class="sb-stat-label">LONG SENTENCES</span>
+          <strong id="sb-long-count">0</strong>
+        </div>
+        <div class="sb-stat">
+          <span class="sb-stat-label">UNICODE / AI TELLS</span>
+          <strong id="sb-tell-count">0</strong>
+        </div>
+      </div>
+
+      <div id="sb-edit-list" class="sb-edit-list"></div>
+
+      <div class="sb-output-wrap">
+        <div class="sb-output-head">
+          <span class="sb-stamp">CLEANED OUTPUT</span>
+          <button id="sb-copy-btn" type="button" class="sb-btn">COPY OUTPUT</button>
+        </div>
+        <textarea id="sb-output" rows="8" readonly></textarea>
+      </div>
+    </section>
+
+    <details class="sb-tool-note">
+      <summary>WHAT THIS CHECKS (+ PYTHON / PYTORCH ARCHIVE)</summary>
+      <p>
+        This browser tool implements the deterministic scanner from SentenceBuster's original
+        <code>text_utils.py</code>: sentence word-count thresholds, unusual unicode characters
+        (em dashes, en dashes, curly quotes, ellipses, non-breaking spaces, zero-width spaces),
+        and stock AI-tell phrases (<em>delve</em>, <em>tapestry</em>, <em>underscore</em>,
+        <em>testament to</em>, <em>in today's fast-paced world</em>, etc.).
+      </p>
+      <p>
+        The original local Streamlit + Sentence-BERT + PyTorch proof-of-concept is preserved untouched in
+        <code>humanizer-app/</code> inside the repo.
+      </p>
+    </details>
+  </div>
+
+  <script is:inline>
+    const UNICODE_REPLACEMENTS = {
+      '\u2014': ', ',
+      '\u2013': '-',
+      '\u2192': ' to ',
+      '\u2190': ' from ',
+      '\u2018': "'",
+      '\u2019': "'",
+      '\u201c': '"',
+      '\u201d': '"',
+      '\u2026': '...',
+      '\u00a0': ' ',
+      '\u2022': '-',
+      '\u2028': '\n',
+      '\u200b': '',
+    };
+
+    const AI_TELL_WORDS = {
+      "in today's fast-paced world": 'these days',
+      "it's important to note that": '',
+      'it is important to note that': '',
+      'delve into': 'look into',
+      'testament to': 'proof of',
+      'underscores': 'highlights',
+      'underscore': 'highlight',
+      'elevates': 'improves',
+      'elevate': 'improve',
+      'tapestry': 'mix',
+      'navigate': 'handle',
+      'boasts': 'has',
+      'boast': 'have',
+      'delve': 'look into',
+      'realm': 'area',
+    };
+
+    const inputEl = document.getElementById('sb-input');
+    const threshEl = document.getElementById('sb-thresh');
+    const threshValEl = document.getElementById('sb-thresh-val');
+    const threshWarnEl = document.getElementById('sb-thresh-warn');
+    const charCountEl = document.getElementById('sb-char-count');
+    const scanBtn = document.getElementById('sb-scan-btn');
+    const bustBtn = document.getElementById('sb-bust-btn');
+    const clearBtn = document.getElementById('sb-clear-btn');
+    const resultsEl = document.getElementById('sb-results');
+    const flagCountEl = document.getElementById('sb-flag-count');
+    const longCountEl = document.getElementById('sb-long-count');
+    const tellCountEl = document.getElementById('sb-tell-count');
+    const editListEl = document.getElementById('sb-edit-list');
+    const outputEl = document.getElementById('sb-output');
+    const copyBtn = document.getElementById('sb-copy-btn');
+
+    let currentText = '';
+    let currentEdits = [];
+    let decisions = {};
+
+    function countWords(str) {
+      const m = str.match(/\b[\w'-]+\b/g);
+      return m ? m.length : 0;
+    }
+
+    function segmentSentences(text) {
+      const spans = [];
+      const re = /[^.!?\n]+[.!?]+(?:\s|$)|[^.!?\n]+(?=\n|$)/g;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        const raw = m[0];
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        const leadOffset = raw.indexOf(trimmed);
+        const start = m.index + leadOffset;
+        spans.push({ text: trimmed, start, end: start + trimmed.length });
+      }
+      return spans;
+    }
+
+    function normalizeWhitespace(text) {
+      return text
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/ +([,.;:!?])/g, '$1')
+        .replace(/([,.;:!?]){2,}/g, '$1');
+    }
+
+    function buildEdits(text, threshold) {
+      const edits = [];
+      let idNum = 0;
+      const nextId = () => `e${++idNum}`;
+
+      for (const s of segmentSentences(text)) {
+        const wc = countWords(s.text);
+        if (wc >= threshold) {
+          edits.push({
+            id: nextId(),
+            category: 'long_sentence',
+            label: `LONG SENTENCE · ${wc} WORDS`,
+            start: s.start,
+            end: s.end,
+            original: s.text,
+            rewritten: null,
+            wordCount: wc,
+          });
+        }
+      }
+
+      const longSpans = edits.map((e) => [e.start, e.end]);
+      const insideLong = (pos) => longSpans.some(([s, e]) => s <= pos && pos < e);
+
+      for (const [ch, repl] of Object.entries(UNICODE_REPLACEMENTS)) {
+        let idx = 0;
+        while ((idx = text.indexOf(ch, idx)) !== -1) {
+          if (!insideLong(idx)) {
+            edits.push({
+              id: nextId(),
+              category: 'unicode',
+              label: `UNUSUAL UNICODE (U+${ch.codePointAt(0).toString(16).toUpperCase()})`,
+              start: idx,
+              end: idx + ch.length,
+              original: ch,
+              rewritten: repl,
+            });
+          }
+          idx += ch.length;
+        }
+      }
+
+      const lowered = text.toLowerCase();
+      const phraseHits = [];
+      const sortedPhrases = Object.entries(AI_TELL_WORDS).sort((a, b) => b[0].length - a[0].length);
+      for (const [phrase, repl] of sortedPhrases) {
+        let idx = 0;
+        while ((idx = lowered.indexOf(phrase, idx)) !== -1) {
+          const end = idx + phrase.length;
+          const overlaps = phraseHits.some((h) => !(end <= h.start || idx >= h.end));
+          if (!overlaps && !insideLong(idx)) {
+            const hit = {
+              id: nextId(),
+              category: 'ai_tell_word',
+              label: 'AI-TELL PHRASE',
+              start: idx,
+              end,
+              original: text.slice(idx, end),
+              rewritten: repl,
+            };
+            phraseHits.push(hit);
+            edits.push(hit);
+          }
+          idx = end;
+        }
+      }
+
+      edits.sort((a, b) => a.start - b.start);
+      return edits;
+    }
+
+    function applyEdits(text, edits, map) {
+      const ordered = [...edits].sort((a, b) => b.start - a.start);
+      let out = text;
+      for (const ed of ordered) {
+        const dec = map[ed.id] ?? (ed.rewritten !== null ? 'accept' : 'reject');
+        if (dec === 'reject') continue;
+        const repl = dec === 'accept' ? ed.rewritten : dec;
+        if (repl === null || repl === undefined) continue;
+        out = out.slice(0, ed.start) + repl + out.slice(ed.end);
+      }
+      return normalizeWhitespace(out);
+    }
+
+    function renderOutput() {
+      outputEl.value = applyEdits(currentText, currentEdits, decisions);
+    }
+
+    function renderEdits() {
+      editListEl.innerHTML = '';
+      if (currentEdits.length === 0) {
+        editListEl.innerHTML =
+          '<div class="sb-edit-card"><strong>CLEAN COPY.</strong> No long sentences, weird unicode, or stock AI-tell phrases flagged.</div>';
+        return;
+      }
+
+      for (const ed of currentEdits) {
+        const card = document.createElement('div');
+        card.className = 'sb-edit-card';
+
+        const header = document.createElement('div');
+        header.className = 'sb-edit-head';
+        header.innerHTML = `<span class="sb-stamp">${ed.label}</span>`;
+
+        const orig = document.createElement('div');
+        orig.className = 'sb-edit-orig';
+        orig.textContent = ed.original === ' ' ? '[NBSP]' : ed.original || '[ZERO-WIDTH]';
+
+        const replInput = document.createElement('input');
+        replInput.type = 'text';
+        replInput.className = 'sb-edit-input';
+        replInput.value =
+          typeof decisions[ed.id] === 'string' && !['accept', 'reject'].includes(decisions[ed.id])
+            ? decisions[ed.id]
+            : ed.rewritten ?? ed.original;
+        replInput.placeholder =
+          ed.category === 'long_sentence'
+            ? 'Split or tighten this sentence manually...'
+            : 'Replacement text (blank to delete)';
+
+        const controls = document.createElement('div');
+        controls.className = 'sb-edit-btns';
+
+        const acceptBtn = document.createElement('button');
+        acceptBtn.type = 'button';
+        acceptBtn.className = 'sb-btn sb-btn-sm';
+        acceptBtn.textContent = ed.category === 'long_sentence' ? 'USE EDIT' : 'ACCEPT';
+
+        const rejectBtn = document.createElement('button');
+        rejectBtn.type = 'button';
+        rejectBtn.className = 'sb-btn sb-btn-sm';
+        rejectBtn.textContent = 'KEEP ORIGINAL';
+
+        const syncState = () => {
+          const dec = decisions[ed.id];
+          acceptBtn.classList.toggle('sb-btn-primary', dec !== 'reject');
+          rejectBtn.classList.toggle('sb-btn-primary', dec === 'reject');
+        };
+
+        acceptBtn.addEventListener('click', () => {
+          decisions[ed.id] = replInput.value;
+          syncState();
+          renderOutput();
+        });
+        rejectBtn.addEventListener('click', () => {
+          decisions[ed.id] = 'reject';
+          syncState();
+          renderOutput();
+        });
+        replInput.addEventListener('input', () => {
+          decisions[ed.id] = replInput.value;
+          syncState();
+          renderOutput();
+        });
+
+        controls.append(acceptBtn, rejectBtn);
+        card.append(header, orig, replInput, controls);
+        editListEl.append(card);
+        syncState();
+      }
+    }
+
+    function updateCounter() {
+      const val = inputEl.value;
+      charCountEl.textContent = `${val.length} chars · ${countWords(val)} words`;
+    }
+
+    threshEl.addEventListener('input', () => {
+      const v = Number(threshEl.value);
+      threshValEl.textContent = String(v);
+      threshWarnEl.hidden = v >= 25;
+    });
+
+    inputEl.addEventListener('input', updateCounter);
+
+    scanBtn.addEventListener('click', () => {
+      currentText = inputEl.value;
+      if (!currentText.trim()) return;
+      const threshold = Number(threshEl.value);
+      currentEdits = buildEdits(currentText, threshold);
+      decisions = {};
+      for (const ed of currentEdits) {
+        decisions[ed.id] = ed.rewritten !== null ? 'accept' : 'reject';
+      }
+
+      const longCount = currentEdits.filter((e) => e.category === 'long_sentence').length;
+      flagCountEl.textContent = String(currentEdits.length);
+      longCountEl.textContent = String(longCount);
+      tellCountEl.textContent = String(currentEdits.length - longCount);
+
+      resultsEl.hidden = false;
+      bustBtn.disabled = currentEdits.length === 0;
+      renderEdits();
+      renderOutput();
+    });
+
+    bustBtn.addEventListener('click', () => {
+      for (const ed of currentEdits) {
+        if (ed.rewritten !== null) decisions[ed.id] = 'accept';
+      }
+      renderEdits();
+      renderOutput();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      inputEl.value = '';
+      currentText = '';
+      currentEdits = [];
+      decisions = {};
+      resultsEl.hidden = true;
+      bustBtn.disabled = true;
+      updateCounter();
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(outputEl.value);
+        copyBtn.textContent = 'COPIED';
+        setTimeout(() => (copyBtn.textContent = 'COPY OUTPUT'), 1400);
+      } catch {
+        outputEl.select();
+        document.execCommand('copy');
+      }
+    });
+  </script>
+
+  <style>
+    .sb-tool-box {
+      background: var(--white);
+      border: 3px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--ink);
+      padding: 18px;
+    }
+    .sb-tool-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    .sb-ctrl { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .sb-warn {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border: 2px solid var(--ink);
+      background: var(--paper-alt);
+    }
+    textarea {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 12px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      resize: vertical;
+    }
+    .sb-tool-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .sb-btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sb-btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 8px 14px;
+      border: 2px solid var(--ink);
+      background: var(--white);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .sb-btn:hover:not(:disabled),
+    .sb-btn-primary {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .sb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .sb-btn-sm { padding: 5px 10px; font-size: 11px; }
+
+    .sb-results { margin-top: 26px; }
+    .sb-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .sb-stat {
+      border: 3px solid var(--ink);
+      background: var(--white);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sb-stat-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--ink-mute); }
+    .sb-stat strong { font-family: var(--font-display); font-size: 36px; line-height: 1; }
+
+    .sb-edit-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 22px; }
+    .sb-edit-card {
+      border: 2px solid var(--ink);
+      background: var(--white);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sb-edit-orig {
+      font-size: 13px;
+      padding: 8px 10px;
+      background: var(--paper-alt);
+      border-left: 4px solid var(--ink);
+      text-decoration: line-through;
+    }
+    .sb-edit-input {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      padding: 8px 10px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+    }
+    .sb-edit-btns { display: flex; gap: 8px; }
+
+    .sb-output-wrap {
+      border: 3px solid var(--ink);
+      background: var(--white);
+      padding: 16px;
+    }
+    .sb-output-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .sb-tool-note {
+      margin-top: 28px;
+      border: 2px dashed var(--ink);
+      padding: 14px 16px;
+      background: var(--paper-alt);
+      font-size: 13px;
+    }
+    .sb-tool-note summary { font-weight: 700; cursor: pointer; }
+  </style>
+</ZineShell>

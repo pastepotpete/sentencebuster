@@ -1,0 +1,69 @@
+---
+interface Props {
+  num: number | string;
+  title: string;
+  verdict?: string;
+  image?: string;
+  alt?: string;
+}
+const { num, title, verdict, image, alt } = Astro.props;
+const padded = String(num).padStart(2, '0');
+---
+<section class="sb-item">
+  <div class="sb-item-head">
+    <span class="sb-item-num">{padded}</span>
+    <div class="sb-item-title-box">
+      <h3 class="sb-item-title">{title}</h3>
+      {verdict && <div class="sb-item-verdict">{verdict}</div>}
+    </div>
+  </div>
+  {image && <img class="sb-item-img" src={image} alt={alt ?? title} loading="lazy" decoding="async" />}
+  <div class="sb-item-body"><slot /></div>
+</section>
+
+<style>
+  .sb-item {
+    margin: 26px 0;
+    padding: 18px 20px;
+    background: var(--white);
+    border: 3px solid var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+  .sb-item-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  .sb-item-num {
+    font-family: var(--font-display);
+    font-size: 38px;
+    line-height: 0.9;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 6px 12px;
+    transform: rotate(-2deg);
+    flex-shrink: 0;
+  }
+  .sb-item-title {
+    margin: 0 !important;
+    border: 0 !important;
+    padding: 0 !important;
+    font-family: var(--font-display);
+    font-size: 28px;
+    line-height: 1.02;
+  }
+  .sb-item-verdict {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-top: 5px;
+    color: var(--ink-mid);
+  }
+  .sb-item-img {
+    margin: 12px 0 14px !important;
+  }
+  .sb-item-body :global(p:first-child) { margin-top: 0; }
+  .sb-item-body :global(p:last-child) { margin-bottom: 0; }
+</style>

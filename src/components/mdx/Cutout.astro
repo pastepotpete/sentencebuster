@@ -1,0 +1,43 @@
+---
+interface Props {
+  label?: string;
+  inverted?: boolean;
+}
+const { label = 'CLIPPED', inverted = false } = Astro.props;
+---
+<aside class={`sb-cutout ${inverted ? 'is-inverted' : ''}`}>
+  <div class="sb-cutout-label">{label}</div>
+  <div class="sb-cutout-body"><slot /></div>
+</aside>
+
+<style>
+  .sb-cutout {
+    margin: 24px 0;
+    padding: 16px 18px;
+    border: 3px dashed var(--ink);
+    background: var(--paper-alt);
+    transform: rotate(-0.35deg);
+  }
+  .sb-cutout.is-inverted {
+    background: var(--ink);
+    color: var(--paper);
+    border-style: solid;
+  }
+  .sb-cutout-label {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 2px 8px;
+    margin-bottom: 8px;
+  }
+  .sb-cutout.is-inverted .sb-cutout-label {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .sb-cutout-body :global(p:first-child) { margin-top: 0; }
+  .sb-cutout-body :global(p:last-child) { margin-bottom: 0; }
+</style>

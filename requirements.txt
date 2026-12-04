@@ -1,6 +1,0 @@
-streamlit
-anthropic
-pysbd
-sentence-transformers
-transformers
-torch

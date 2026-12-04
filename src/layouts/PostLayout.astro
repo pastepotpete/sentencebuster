@@ -1,0 +1,94 @@
+---
+import ZineShell from '../components/ZineShell.astro';
+import { SITE_TITLE } from '../consts';
+
+export interface Props {
+  title: string;
+  description: string;
+  pubDate: Date;
+  updatedDate?: Date;
+  heroImage?: string;
+  heroAlt?: string;
+  template?: 'quick-hit' | 'listicle' | 'dispatch' | 'rant';
+  kicker?: string;
+  issueNumber?: string;
+  tldr?: string;
+  tags?: string[];
+}
+
+const {
+  title,
+  description,
+  pubDate,
+  updatedDate,
+  heroImage,
+  heroAlt,
+  template = 'quick-hit',
+  kicker,
+  issueNumber,
+  tldr,
+  tags = [],
+} = Astro.props;
+
+const dateStr = pubDate.toLocaleDateString('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+const TEMPLATE_LABELS: Record<string, string> = {
+  'quick-hit': 'QUICK HIT',
+  listicle: 'LISTICLE',
+  dispatch: 'DISPATCH',
+  rant: 'RANT',
+};
+
+const badge = (kicker ?? TEMPLATE_LABELS[template] ?? 'WIRE').toUpperCase();
+---
+<ZineShell
+  title={`${title} — ${SITE_TITLE}`}
+  description={description}
+  image={heroImage}
+  ogType="article"
+  activeNav={template === 'listicle' ? 'listicle' : template === 'quick-hit' ? 'quick-hit' : 'wire'}
+  article={{ pubDate, updatedDate, tags, image: heroImage }}
+>
+  <article class={`sb-article-wrap sb-tpl-${template}`}>
+    <header class="sb-article-head">
+      <div class="sb-article-meta">
+        <span class="sb-stamp">{badge}</span>
+        {issueNumber && <span class="sb-stamp-outline">ISSUE #{issueNumber}</span>}
+        <span>{dateStr.toUpperCase()}</span>
+      </div>
+      <h1 class="sb-article-title">{title}</h1>
+      <p class="sb-sub">{description}</p>
+    </header>
+
+    {heroImage && (
+      <figure class="sb-hero">
+        <img src={heroImage} alt={heroAlt ?? title} loading="eager" decoding="async" />
+      </figure>
+    )}
+
+    {tldr && (
+      <aside class="sb-tldr" aria-label="Short version">
+        <span class="sb-tldr-label">SHORT VERSION</span>
+        <p>{tldr}</p>
+      </aside>
+    )}
+
+    <div class="sb-prose">
+      <slot />
+    </div>
+
+    {tags.length > 0 && (
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:32px; padding-top:16px; border-top:2px dashed var(--ink);">
+        {tags.map((tag) => <span class="sb-stamp-outline">#{tag}</span>)}
+      </div>
+    )}
+
+    <p style="margin-top:28px;">
+      <a href="/" class="sb-stamp" style="text-decoration:none;">← BACK TO THE WIRE</a>
+    </p>
+  </article>
+</ZineShell>

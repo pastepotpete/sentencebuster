@@ -1,0 +1,62 @@
+---
+import BaseHead from './BaseHead.astro';
+import { SITE_TITLE, SITE_TAGLINE } from '../consts';
+
+interface Props {
+  title: string;
+  description: string;
+  activeNav?: 'wire' | 'listicle' | 'quick-hit' | 'tool' | 'about';
+  image?: string;
+  ogType?: 'website' | 'article';
+  article?: {
+    pubDate: Date;
+    updatedDate?: Date;
+    tags?: string[];
+    image?: string;
+  };
+}
+
+const { title, description, activeNav, image, ogType, article } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title={title} description={description} image={image} ogType={ogType} article={article} />
+  </head>
+  <body>
+    <div class="sb-issue-bar">
+      <span>{SITE_TAGLINE}</span>
+      <span>XEROX EDITION · EST. 2026</span>
+    </div>
+
+    <header class="sb-masthead">
+      <div class="sb-masthead-inner">
+        <a href="/" class="sb-brand">{SITE_TITLE}</a>
+        <nav class="sb-nav" aria-label="Primary">
+          <a href="/" class={activeNav === 'wire' ? 'is-active' : ''}>WIRE</a>
+          <a href="/type/listicle/" class={activeNav === 'listicle' ? 'is-active' : ''}>LISTICLES</a>
+          <a href="/type/quick-hit/" class={activeNav === 'quick-hit' ? 'is-active' : ''}>QUICK HITS</a>
+          <a href="/about/" class={activeNav === 'about' ? 'is-active' : ''}>ABOUT</a>
+          <a href="/tool/" class={`sb-nav-tool ${activeNav === 'tool' ? 'is-active' : ''}`}>BUSTER TOOL</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="sb-wire-strip">
+      +++ CUT THE FLUFF +++ FAST NEWS &amp; LISTICLES +++ READ IT BEFORE IT GETS RECYCLED +++ NO CORPORATE PRESS RELEASES +++
+    </div>
+
+    <main class="sb-main">
+      <slot />
+    </main>
+
+    <footer class="sb-footer">
+      <div class="sb-footer-inner">
+        <span>© 2026 {SITE_TITLE} · PRINTED IN MONOCHROME</span>
+        <span>
+          <a href="/rss.xml">RSS</a> · <a href="/tool/">SENTENCE BUSTER TOOL</a> · <a href="/about/">COLOPHON</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

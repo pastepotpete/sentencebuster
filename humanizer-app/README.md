@@ -9,10 +9,16 @@ meaning get flagged instead of silently applied.
 ## Setup
 
 ```
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 export ANTHROPIC_API_KEY=sk-...
 streamlit run app.py
 ```
+
+The first line installs the CPU-only build of torch. Skipping it and letting
+`requirements.txt` install torch on its own pulls in the CUDA/NVIDIA build by
+default, which drags in several GB of GPU libraries you don't need unless
+you're actually running on an NVIDIA GPU.
 
 First run downloads two models: Sentence-BERT (~80MB) and the
 [desklib/ai-text-detector-v1.01](https://huggingface.co/desklib/ai-text-detector-v1.01)
