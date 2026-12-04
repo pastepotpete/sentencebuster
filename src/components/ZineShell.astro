@@ -38,7 +38,6 @@ const { title, description, activeNav, image, ogType, article } = Astro.props;
         <nav class="sb-nav" aria-label="Primary">
           <a href="/" class={activeNav === 'queue' ? 'is-active' : ''}>QUEUE</a>
           <a href="/about/" class={activeNav === 'about' ? 'is-active' : ''}>ABOUT</a>
-          <a href="/tool/" class={`sb-nav-tool ${activeNav === 'tool' ? 'is-active' : ''}`}>BUSTER TOOL</a>
         </nav>
       </div>
     </header>
@@ -66,7 +65,7 @@ const { title, description, activeNav, image, ogType, article } = Astro.props;
       <div class="sb-footer-inner">
         <span>© 2026 {SITE_TITLE} · PRINTED IN MONOCHROME</span>
         <span>
-          <a href="/rss.xml">RSS</a> · <a href="/tool/">SENTENCE BUSTER TOOL</a> · <a href="/about/">COLOPHON</a>
+          <a href="/rss.xml">RSS</a> · <a href="/about/">COLOPHON</a>
         </span>
       </div>
     </footer>
