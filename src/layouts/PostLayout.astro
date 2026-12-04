@@ -10,6 +10,8 @@ export interface Props {
   heroImage?: string;
   heroAlt?: string;
   template?: 'quick-hit' | 'listicle' | 'dispatch' | 'rant';
+  category?: string;
+  sticker?: string;
   kicker?: string;
   issueNumber?: string;
   tldr?: string;
@@ -24,6 +26,8 @@ const {
   heroImage,
   heroAlt,
   template = 'quick-hit',
+  category,
+  sticker,
   kicker,
   issueNumber,
   tldr,
@@ -43,21 +47,22 @@ const TEMPLATE_LABELS: Record<string, string> = {
   rant: 'RANT',
 };
 
-const badge = (kicker ?? TEMPLATE_LABELS[template] ?? 'WIRE').toUpperCase();
+const badge = (category ?? kicker ?? TEMPLATE_LABELS[template] ?? 'QUEUE').toUpperCase();
 ---
 <ZineShell
   title={`${title} — ${SITE_TITLE}`}
   description={description}
   image={heroImage}
   ogType="article"
-  activeNav={template === 'listicle' ? 'listicle' : template === 'quick-hit' ? 'quick-hit' : 'wire'}
+  activeNav="queue"
   article={{ pubDate, updatedDate, tags, image: heroImage }}
 >
   <article class={`sb-article-wrap sb-tpl-${template}`}>
     <header class="sb-article-head">
       <div class="sb-article-meta">
         <span class="sb-stamp">{badge}</span>
-        {issueNumber && <span class="sb-stamp-outline">ISSUE #{issueNumber}</span>}
+        {sticker && <span class="sb-sticker">{sticker}</span>}
+        {issueNumber && <span class="sb-stamp-outline">NO. {issueNumber}</span>}
         <span>{dateStr.toUpperCase()}</span>
       </div>
       <h1 class="sb-article-title">{title}</h1>
@@ -88,7 +93,7 @@ const badge = (kicker ?? TEMPLATE_LABELS[template] ?? 'WIRE').toUpperCase();
     )}
 
     <p style="margin-top:28px;">
-      <a href="/" class="sb-stamp" style="text-decoration:none;">← BACK TO THE WIRE</a>
+      <a href="/" class="sb-stamp" style="text-decoration:none;">← BACK TO THE QUEUE</a>
     </p>
   </article>
 </ZineShell>

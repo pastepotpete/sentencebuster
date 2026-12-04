@@ -13,6 +13,8 @@ const posts = defineCollection({
     template: z
       .enum(['quick-hit', 'listicle', 'dispatch', 'rant'])
       .default('quick-hit'),
+    category: z.string().optional(),
+    sticker: z.string().optional(),
     kicker: z.string().optional(),
     issueNumber: z.string().optional(),
     tldr: z.string().optional(),
