@@ -4,14 +4,14 @@ import { SITE_TITLE } from '../consts';
 ---
 <ZineShell
   title={`Sentence Buster Tool — ${SITE_TITLE}`}
-  description="Paste text to flag bloated sentences, unusual unicode tells, and stock AI-tell phrases right in your browser."
+  description="Paste text to flag bloated sentences, trailing -ing tails, negation pivots, staccato monotony, unusual unicode, and 2026 AI-tell phrases right in your browser."
   activeNav="tool"
 >
   <div class="sb-article-wrap">
     <div class="sb-section-head">
       <div>
         <h1 class="sb-h1">SENTENCE BUSTER</h1>
-        <p class="sb-sub">Client-side edition. Zero server calls, zero fees, runs right here.</p>
+        <p class="sb-sub">Client-side 2026 edition. Zero server calls, zero fees, runs right here.</p>
       </div>
       <span class="sb-stamp">UTILITY / OFF-HOME</span>
     </div>
@@ -30,7 +30,7 @@ import { SITE_TITLE } from '../consts';
       <textarea
         id="sb-input"
         rows="9"
-        placeholder="Paste copy here to scan for run-on sentences, em dashes / unusual unicode, and stock AI-tell phrases..."
+        placeholder="Paste copy here to scan for run-on sentences, trailing -ing tails, negation pivots, staccato monotony, em-dash overuse, weird unicode, and 2026 AI-tell phrases..."
       ></textarea>
 
       <div class="sb-tool-actions">
@@ -46,7 +46,7 @@ import { SITE_TITLE } from '../consts';
     <section id="sb-results" class="sb-results" hidden>
       <div class="sb-stats">
         <div class="sb-stat">
-          <span class="sb-stat-label">FLAGS FOUND</span>
+          <span class="sb-stat-label">INLINE EDITS</span>
           <strong id="sb-flag-count">0</strong>
         </div>
         <div class="sb-stat">
@@ -54,10 +54,16 @@ import { SITE_TITLE } from '../consts';
           <strong id="sb-long-count">0</strong>
         </div>
         <div class="sb-stat">
-          <span class="sb-stat-label">UNICODE / AI TELLS</span>
-          <strong id="sb-tell-count">0</strong>
+          <span class="sb-stat-label">2026 SYNTAX FLAGS</span>
+          <strong id="sb-syntax-count">0</strong>
+        </div>
+        <div class="sb-stat">
+          <span class="sb-stat-label">EM DASHES / 350W</span>
+          <strong id="sb-em-rate">0.0</strong>
         </div>
       </div>
+
+      <div id="sb-rhythm-box" class="sb-rhythm-box" hidden></div>
 
       <div id="sb-edit-list" class="sb-edit-list"></div>
 
@@ -73,11 +79,11 @@ import { SITE_TITLE } from '../consts';
     <details class="sb-tool-note">
       <summary>WHAT THIS CHECKS (+ PYTHON / PYTORCH ARCHIVE)</summary>
       <p>
-        This browser tool implements the deterministic scanner from SentenceBuster's original
-        <code>text_utils.py</code>: sentence word-count thresholds, unusual unicode characters
-        (em dashes, en dashes, curly quotes, ellipses, non-breaking spaces, zero-width spaces),
-        and stock AI-tell phrases (<em>delve</em>, <em>tapestry</em>, <em>underscore</em>,
-        <em>testament to</em>, <em>in today's fast-paced world</em>, etc.).
+        This browser tool expands SentenceBuster's original <code>text_utils.py</code> scanner with
+        2026 structural and syntax diagnostics: sentence word-count thresholds, sentence-length
+        burstiness / staccato monotony, standalone 1-sentence paragraph density, em-dash rate per
+        350 words, trailing participle <code>, [verb]ing</code> tails, negation-pivot and
+        <code>No X, no Y</code> tricolons, unusual unicode, and updated AI-tell phrases.
       </p>
       <p>
         The original local Streamlit + Sentence-BERT + PyTorch proof-of-concept is preserved untouched in
@@ -107,6 +113,15 @@ import { SITE_TITLE } from '../consts';
       "in today's fast-paced world": 'these days',
       "it's important to note that": '',
       'it is important to note that': '',
+      "it's worth noting that": '',
+      'it is worth noting that': '',
+      'doing the heavy lifting': 'doing the work',
+      "here's the thing": '',
+      "here's the kicker": '',
+      "let's be honest": '',
+      "let's dive in": '',
+      'at the end of the day': '',
+      'at its core': '',
       'delve into': 'look into',
       'testament to': 'proof of',
       'underscores': 'highlights',
@@ -119,7 +134,17 @@ import { SITE_TITLE } from '../consts';
       'boast': 'have',
       'delve': 'look into',
       'realm': 'area',
+      'seamless': 'smooth',
     };
+
+    const TRAILING_ING_RE =
+      /,\s+(?:effectively\s+)?(?:marking|triggering|highlighting|underscoring|signaling|leaving|sparking|prompting|cementing|fueling|creating|ensuring|turning|ending)\b[^.!?\n]*/gi;
+
+    const NEGATION_PIVOT_RE =
+      /\b(?:not just\b[^.!?\n]{1,60}(?:,\s*it'?s|but\s+also)|(?:this|it)\s+isn'?t\s+(?:just\s+)?about\b[^.!?\n]{1,60}\.\s*(?:it'?s|this\s+is)\s+about|no\s+[a-z0-9'-]+,\s+no\s+[a-z0-9'-]+(?:,\s+(?:no|just)\s+[a-z0-9'-]+)?)\b/gi;
+
+    const PARA_GLUE_RE =
+      /^(?:Meanwhile|Still|Ultimately|To be sure|In practice|On top of that|That said),?\s+/;
 
     const inputEl = document.getElementById('sb-input');
     const threshEl = document.getElementById('sb-thresh');
@@ -132,7 +157,9 @@ import { SITE_TITLE } from '../consts';
     const resultsEl = document.getElementById('sb-results');
     const flagCountEl = document.getElementById('sb-flag-count');
     const longCountEl = document.getElementById('sb-long-count');
-    const tellCountEl = document.getElementById('sb-tell-count');
+    const syntaxCountEl = document.getElementById('sb-syntax-count');
+    const emRateEl = document.getElementById('sb-em-rate');
+    const rhythmBoxEl = document.getElementById('sb-rhythm-box');
     const editListEl = document.getElementById('sb-edit-list');
     const outputEl = document.getElementById('sb-output');
     const copyBtn = document.getElementById('sb-copy-btn');
@@ -148,7 +175,7 @@ import { SITE_TITLE } from '../consts';
 
     function segmentSentences(text) {
       const spans = [];
-      const re = /[^.!?\n]+[.!?]+(?:\s|$)|[^.!?\n]+(?=\n|$)/g;
+      const re = /[^.!?\n]+[.!?]+["'*]*(?:\s|$)|[^.!?\n]+(?=\n|$)/g;
       let m;
       while ((m = re.exec(text)) !== null) {
         const raw = m[0];
@@ -168,12 +195,63 @@ import { SITE_TITLE } from '../consts';
         .replace(/([,.;:!?]){2,}/g, '$1');
     }
 
+    function analyzeRhythm(text, sentences) {
+      const warnings = [];
+      const totalWords = Math.max(1, countWords(text));
+      const emCount = (text.match(/\u2014/g) || []).length;
+      const emPer350 = (emCount / totalWords) * 350;
+      if (emCount > 0 && emPer350 > 1.05) {
+        warnings.push(`EM-DASH OVERUSE: ${emCount} em dashes (${emPer350.toFixed(1)} per 350 words; cap is <= 1.0).`);
+      }
+
+      const lengths = sentences.map((s) => countWords(s.text)).filter((n) => n > 0);
+      let shortRun = 0;
+      let maxShortRun = 0;
+      let flatRun = 1;
+      let maxFlatRun = 1;
+      for (let i = 0; i < lengths.length; i++) {
+        if (lengths[i] <= 10) {
+          shortRun++;
+          maxShortRun = Math.max(maxShortRun, shortRun);
+        } else {
+          shortRun = 0;
+        }
+        if (i > 0 && Math.abs(lengths[i] - lengths[i - 1]) <= 3) {
+          flatRun++;
+          maxFlatRun = Math.max(maxFlatRun, flatRun);
+        } else {
+          flatRun = 1;
+        }
+      }
+      if (maxShortRun >= 4) {
+        warnings.push(`STACCATO OVERCORRECTION: ${maxShortRun} consecutive sentences <= 10 words. Vary rhythm.`);
+      }
+      if (maxFlatRun >= 4) {
+        warnings.push(`FLAT BURSTINESS: ${maxFlatRun} consecutive sentences within +-3 words of each other.`);
+      }
+
+      const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+      const oneLineParas = paras.filter((p) => segmentSentences(p).length === 1).length;
+      const maxAllowedOneLine = Math.max(2, Math.round((totalWords / 500) * 2));
+      if (oneLineParas > maxAllowedOneLine) {
+        warnings.push(`ONE-SENTENCE PARAGRAPHS: ${oneLineParas} standalone 1-sentence paragraphs (aim for <= ${maxAllowedOneLine} at this length).`);
+      }
+
+      const glueParas = paras.filter((p) => PARA_GLUE_RE.test(p)).length;
+      if (glueParas >= 2) {
+        warnings.push(`PARAGRAPH GLUE OPENERS: ${glueParas} paragraphs open with Meanwhile/Still/Ultimately/That said. Try cutting half.`);
+      }
+
+      return { warnings, emPer350 };
+    }
+
     function buildEdits(text, threshold) {
       const edits = [];
       let idNum = 0;
       const nextId = () => `e${++idNum}`;
 
-      for (const s of segmentSentences(text)) {
+      const sentences = segmentSentences(text);
+      for (const s of sentences) {
         const wc = countWords(s.text);
         if (wc >= threshold) {
           edits.push({
@@ -189,13 +267,50 @@ import { SITE_TITLE } from '../consts';
         }
       }
 
-      const longSpans = edits.map((e) => [e.start, e.end]);
-      const insideLong = (pos) => longSpans.some(([s, e]) => s <= pos && pos < e);
+      const taken = edits.map((e) => [e.start, e.end]);
+      const overlapsTaken = (s, e) => taken.some(([ts, te]) => !(e <= ts || s >= te));
+
+      let m;
+      TRAILING_ING_RE.lastIndex = 0;
+      while ((m = TRAILING_ING_RE.exec(text)) !== null) {
+        const s = m.index;
+        const e = s + m[0].length;
+        if (!overlapsTaken(s, e)) {
+          edits.push({
+            id: nextId(),
+            category: 'syntax_2026',
+            label: 'TRAILING -ING TAIL (2026 TELL)',
+            start: s,
+            end: e,
+            original: m[0],
+            rewritten: null,
+          });
+          taken.push([s, e]);
+        }
+      }
+
+      NEGATION_PIVOT_RE.lastIndex = 0;
+      while ((m = NEGATION_PIVOT_RE.exec(text)) !== null) {
+        const s = m.index;
+        const e = s + m[0].length;
+        if (!overlapsTaken(s, e)) {
+          edits.push({
+            id: nextId(),
+            category: 'syntax_2026',
+            label: 'NEGATION PIVOT / TRICOLON (CAP: 1 PER POST)',
+            start: s,
+            end: e,
+            original: m[0],
+            rewritten: null,
+          });
+          taken.push([s, e]);
+        }
+      }
 
       for (const [ch, repl] of Object.entries(UNICODE_REPLACEMENTS)) {
         let idx = 0;
         while ((idx = text.indexOf(ch, idx)) !== -1) {
-          if (!insideLong(idx)) {
+          if (!overlapsTaken(idx, idx + ch.length)) {
             edits.push({
               id: nextId(),
               category: 'unicode',
@@ -205,21 +320,20 @@ import { SITE_TITLE } from '../consts';
               original: ch,
               rewritten: repl,
             });
+            taken.push([idx, idx + ch.length]);
           }
           idx += ch.length;
         }
       }
 
       const lowered = text.toLowerCase();
-      const phraseHits = [];
       const sortedPhrases = Object.entries(AI_TELL_WORDS).sort((a, b) => b[0].length - a[0].length);
       for (const [phrase, repl] of sortedPhrases) {
         let idx = 0;
         while ((idx = lowered.indexOf(phrase, idx)) !== -1) {
           const end = idx + phrase.length;
-          const overlaps = phraseHits.some((h) => !(end <= h.start || idx >= h.end));
-          if (!overlaps && !insideLong(idx)) {
-            const hit = {
+          if (!overlapsTaken(idx, end)) {
+            edits.push({
               id: nextId(),
               category: 'ai_tell_word',
               label: 'AI-TELL PHRASE',
@@ -227,16 +341,15 @@ import { SITE_TITLE } from '../consts';
               end,
               original: text.slice(idx, end),
               rewritten: repl,
-            };
-            phraseHits.push(hit);
-            edits.push(hit);
+            });
+            taken.push([idx, end]);
           }
           idx = end;
         }
       }
 
       edits.sort((a, b) => a.start - b.start);
-      return edits;
+      return { edits, sentences };
     }
 
     function applyEdits(text, edits, map) {
@@ -260,7 +373,7 @@ import { SITE_TITLE } from '../consts';
       editListEl.innerHTML = '';
       if (currentEdits.length === 0) {
         editListEl.innerHTML =
-          '<div class="sb-edit-card"><strong>CLEAN COPY.</strong> No long sentences, weird unicode, or stock AI-tell phrases flagged.</div>';
+          '<div class="sb-edit-card"><strong>CLEAN COPY.</strong> No long sentences, trailing -ing tails, negation pivots, weird unicode, or stock AI-tell phrases flagged.</div>';
         return;
       }
 
@@ -284,8 +397,8 @@ import { SITE_TITLE } from '../consts';
             ? decisions[ed.id]
             : ed.rewritten ?? ed.original;
         replInput.placeholder =
-          ed.category === 'long_sentence'
-            ? 'Split or tighten this sentence manually...'
+          ed.rewritten === null
+            ? 'Rewrite or split manually (or blank to cut tail)...'
             : 'Replacement text (blank to delete)';
 
         const controls = document.createElement('div');
@@ -294,7 +407,7 @@ import { SITE_TITLE } from '../consts';
         const acceptBtn = document.createElement('button');
         acceptBtn.type = 'button';
         acceptBtn.className = 'sb-btn sb-btn-sm';
-        acceptBtn.textContent = ed.category === 'long_sentence' ? 'USE EDIT' : 'ACCEPT';
+        acceptBtn.textContent = ed.rewritten === null ? 'USE EDIT' : 'ACCEPT';
 
         const rejectBtn = document.createElement('button');
         rejectBtn.type = 'button';
@@ -347,19 +460,33 @@ import { SITE_TITLE } from '../consts';
       currentText = inputEl.value;
       if (!currentText.trim()) return;
       const threshold = Number(threshEl.value);
-      currentEdits = buildEdits(currentText, threshold);
+      const { edits, sentences } = buildEdits(currentText, threshold);
+      currentEdits = edits;
       decisions = {};
       for (const ed of currentEdits) {
         decisions[ed.id] = ed.rewritten !== null ? 'accept' : 'reject';
       }
 
+      const { warnings, emPer350 } = analyzeRhythm(currentText, sentences);
       const longCount = currentEdits.filter((e) => e.category === 'long_sentence').length;
+      const syntaxCount = currentEdits.filter((e) => e.category === 'syntax_2026').length;
       flagCountEl.textContent = String(currentEdits.length);
       longCountEl.textContent = String(longCount);
-      tellCountEl.textContent = String(currentEdits.length - longCount);
+      syntaxCountEl.textContent = String(syntaxCount);
+      emRateEl.textContent = emPer350.toFixed(1);
+
+      if (warnings.length > 0) {
+        rhythmBoxEl.hidden = false;
+        rhythmBoxEl.innerHTML =
+          `<strong>RHYTHM &amp; DENSITY WARNINGS (${warnings.length}):</strong><ul>` +
+          warnings.map((w) => `<li>${w}</li>`).join('') +
+          '</ul>';
+      } else {
+        rhythmBoxEl.hidden = true;
+      }
 
       resultsEl.hidden = false;
-      bustBtn.disabled = currentEdits.length === 0;
+      bustBtn.disabled = !currentEdits.some((e) => e.rewritten !== null);
       renderEdits();
       renderOutput();
     });
@@ -378,6 +505,7 @@ import { SITE_TITLE } from '../consts';
       currentEdits = [];
       decisions = {};
       resultsEl.hidden = true;
+      rhythmBoxEl.hidden = true;
       bustBtn.disabled = true;
       updateCounter();
     });
@@ -461,7 +589,7 @@ import { SITE_TITLE } from '../consts';
     .sb-results { margin-top: 26px; }
     .sb-stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -475,6 +603,15 @@ import { SITE_TITLE } from '../consts';
     }
     .sb-stat-label { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--ink-mute); }
     .sb-stat strong { font-family: var(--font-display); font-size: 36px; line-height: 1; }
+
+    .sb-rhythm-box {
+      border: 3px dashed var(--ink);
+      background: var(--paper-alt);
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+    .sb-rhythm-box ul { margin: 8px 0 0; padding-left: 18px; }
 
     .sb-edit-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 22px; }
     .sb-edit-card {
